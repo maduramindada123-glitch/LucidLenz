@@ -14,7 +14,7 @@ AS $$
   WHERE id = p_order_id
     AND payment_status = 'paid'
     AND delivery_url IS NOT NULL
-    AND delivery_url ~* '^https://(www\\.)?(wetransfer\\.com|we\\.tl)/'
+    AND delivery_url ~* '^https://(www[.]wetransfer[.]com|wetransfer[.]com|we[.]tl)/'
   LIMIT 1;
 $$;
 
