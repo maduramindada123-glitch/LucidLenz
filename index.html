@@ -113,8 +113,9 @@
 <div class="modal" id="loginModal"><div class="dialog narrow"><div class="dialoghead"><h2>Administrator Login</h2><button class="x" data-close="loginModal" aria-label="Close">×</button></div><p class="muted" style="font-size:13px">Private access for the website owner.</p><form id="loginForm"><div class="field"><label>Email</label><input id="loginEmail" type="email" autocomplete="username" required></div><div class="field"><label>Password</label><input id="loginPassword" type="password" autocomplete="current-password" required></div><button class="btn primary" style="width:100%">Sign in securely</button></form><p class="muted" id="loginHint" style="font-size:11px;margin-top:14px">Admin accounts are created in your Supabase project. Public sign-up is not available here.</p></div></div>
 
 <div class="modal" id="adminModal"><div class="dialog"><div class="dialoghead"><div><div class="eyebrow">Private workspace</div><h2>Website Control Centre</h2></div><div style="display:flex;gap:8px;align-items:center"><button class="btn" id="logoutBtn">Log out</button><button class="x" data-close="adminModal" aria-label="Close">×</button></div></div>
-  <div class="admin-layout"><aside class="side"><button class="active" data-admin-tab="portfolio">Portfolio manager</button><button data-admin-tab="products">Product manager</button><button data-admin-tab="rentals">Rental items</button><button data-admin-tab="photography">Photography packages</button><button data-admin-tab="bookings">Rental bookings</button><button data-admin-tab="orders">Customer orders</button><button data-admin-tab="social">Social accounts</button><button data-admin-tab="appearance">Website appearance</button><button data-admin-tab="settings">Business settings</button></aside>
+  <div class="admin-layout"><aside class="side"><button class="active" data-admin-tab="portfolio">Portfolio manager</button><button data-admin-tab="products">Product manager</button><button data-admin-tab="rentals">Rental items</button><button data-admin-tab="photography">Photography packages</button><button data-admin-tab="gallery">Photo gallery</button><button data-admin-tab="bookings">Rental bookings</button><button data-admin-tab="orders">Customer orders</button><button data-admin-tab="social">Social accounts</button><button data-admin-tab="appearance">Website appearance</button><button data-admin-tab="settings">Business settings</button></aside>
     <div>
+      <section class="adminpanel hidden" id="adminGallery"><h3>Private photo gallery</h3><p class="muted">Create an event, then upload photos. Preview images are public; original files stay in private storage.</p><form id="galleryEventForm"><div class="formgrid"><div class="field"><label>Event title *</label><input id="geTitle" required maxlength="140"></div><div class="field"><label>Event date</label><input id="geDate" type="date"></div><div class="field"><label>Price per photo (LKR) *</label><input id="gePrice" type="number" min="0" step="0.01" value="0" required></div></div><div class="field"><label>Description</label><textarea id="geDesc"></textarea></div><label class="check"><input id="gePublished" type="checkbox"> Publish gallery</label><button class="btn primary">Create event</button></form><hr><h4>Upload photos to an event</h4><form id="galleryPhotoForm"><div class="field"><label>Select event *</label><select id="gpEvent" required><option value="">Choose an event</option></select></div><div class="field"><label>Photo files (multiple) *</label><input id="gpFiles" type="file" accept="image/*" multiple required></div><p class="muted">Each file creates a preview and a private original. Keep files under 8 MB each.</p><button class="btn primary">Upload selected photos</button></form><div class="adminlist" id="galleryAdminList"></div></section>
       <section class="adminpanel" id="adminPortfolio"><h3>Portfolio manager</h3><form id="portfolioForm">
         <input type="hidden" id="pfId"><div class="formgrid"><div class="field"><label>Project title *</label><input id="pfTitle" required maxlength="100"></div><div class="field"><label>Category</label><input id="pfCategory" placeholder="Portrait, Automotive, Wedding..."></div></div>
         <div class="field"><label>Description</label><textarea id="pfDesc"></textarea></div><div class="formgrid"><div class="field"><label>Upload image</label><input id="pfFile" type="file" accept="image/*"></div><div class="field"><label>Or paste image URL</label><input id="pfImage" type="url" placeholder="https://..."></div></div>
@@ -149,7 +150,7 @@
   const configured = SUPABASE_URL.startsWith("https://") && !SUPABASE_URL.includes("YOUR_") && !SUPABASE_ANON_KEY.includes("YOUR_");
   const db = configured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
   const $ = id => document.getElementById(id);
-  const state = { portfolio: [], products: [], socials: [], orders: [], rentals: [], rentalBookings: [], rentalCategories: [], photoPackages: [], settings: {}, user: null, tab: "portfolio", cart: (()=>{try{const saved=JSON.parse(localStorage.getItem("lucid_lenz_cart_v1")||"[]");return Array.isArray(saved)?saved.filter(x=>x&&typeof x.product_id==="string"&&Number.isInteger(x.quantity)&&x.quantity>0&&x.quantity<=20):[];}catch{return [];}})() };
+  const state = { portfolio: [], products: [], socials: [], orders: [], rentals: [], rentalBookings: [], rentalCategories: [], photoPackages: [], galleryEvents: [], galleryPhotos: [], settings: {}, user: null, tab: "portfolio", cart: (()=>{try{const saved=JSON.parse(localStorage.getItem("lucid_lenz_cart_v1")||"[]");return Array.isArray(saved)?saved.filter(x=>x&&typeof x.product_id==="string"&&Number.isInteger(x.quantity)&&x.quantity>0&&x.quantity<=20):[];}catch{return [];}})() };
   const defaults = {
     hero_title:"Stories told through the lens.", eyebrow:"Photography · Videography · Streetwear",
     hero_text:"Discover visual work made with intention, and explore official pieces from Merch Heaven.",
@@ -227,7 +228,7 @@
     await loadAdminData(); open("adminModal"); return true;
   }
   async function loadAdminData(){
-    const [p,m,s,so,o,ri,rb,rc,ep]=await Promise.all([
+    const [p,m,s,so,o,ri,rb,rc,ep,ge,gp]=await Promise.all([
       db.from("portfolio").select("*").order("created_at",{ascending:false}),
       db.from("products").select("*").order("created_at",{ascending:false}),
       db.from("site_settings").select("key,value"),
@@ -236,12 +237,14 @@
       db.from("rental_items").select("*").order("created_at",{ascending:false}),
       db.from("rental_bookings").select("*").order("created_at",{ascending:false}),
       db.from("rental_categories").select("*").order("parent_category").order("name"),
-      db.from("event_photo_packages").select("*").order("price_min",{ascending:true})
+      db.from("event_photo_packages").select("*").order("price_min",{ascending:true}),
+      db.from("gallery_events").select("*").order("created_at",{ascending:false}),
+      db.from("gallery_photos").select("*").order("created_at",{ascending:false})
     ]);
     if(p.error||m.error||s.error||so.error||o.error){toast("Could not load admin records. Check database policies.");return;}
     state.portfolio=p.data||[];state.products=m.data||[];state.socials=so.data||[];state.orders=o.data||[];state.rentals=ri.error?[]:(ri.data||[]);state.rentalBookings=rb.error?[]:(rb.data||[]);state.rentalCategories=rc.error?[]:(rc.data||[]);state.photoPackages=ep.error?[]:(ep.data||[]); state.photoPackages=ep.error?[]:(ep.data||[]);
-    state.settings={...defaults};(s.data||[]).forEach(x=>state.settings[x.key]=x.value);
-    render();renderAdminLists();renderSocialAdminList();renderOrdersAdminList();renderRentalAdmin();renderPhotoPackageAdmin();fillSettings();
+    state.galleryEvents=ge.error?[]:(ge.data||[]);state.galleryPhotos=gp.error?[]:(gp.data||[]);state.settings={...defaults};(s.data||[]).forEach(x=>state.settings[x.key]=x.value);
+    render();renderAdminLists();renderSocialAdminList();renderOrdersAdminList();renderRentalAdmin();renderPhotoPackageAdmin();renderGalleryAdmin();fillSettings();
   }
   $("loginForm").addEventListener("submit",async e=>{
     e.preventDefault();if(!db)return toast("Supabase is not configured.");
@@ -308,8 +311,44 @@ Location: ${row.event_location}`;const phone=(state.settings.whatsapp||"").repla
   $("rentalCategoryForm").addEventListener("submit",async e=>{e.preventDefault();const parent=$("rcParent").value,name=$("rcName").value.trim();if(!name)return;try{const {error}=await db.from("rental_categories").insert({parent_category:parent,name});if(error)throw error;$("rentalCategoryForm").reset();await loadAdminData();toast("Subcategory added. You can now assign items to it.");}catch(err){toast(err.message||"Could not add subcategory.");}});
   $("rentalItemForm").addEventListener("submit",async e=>{e.preventDefault();try{const id=$("riId").value;const images=[];for(let i=1;i<=3;i++){let u=$("riUrl"+i).value.trim();const f=$("riFile"+i).files[0];if(f)u=await uploadImage(f);if(!u&&id){const old=state.rentals.find(x=>String(x.id)===String(id));u=old?.["image_"+i]||"";}images.push(u||null);}if(!images[0])throw new Error("Please add at least one rental photo.");const row={title:$("riTitle").value.trim(),category:$("riCategory").value,subcategory:$("riSubcategory").value,hourly_rate:Number($("riHour").value),daily_rate:Number($("riDay").value),description:$("riDesc").value.trim(),image_1:images[0],image_2:images[1],image_3:images[2],published:$("riPublished").checked};const {error}=id?await db.from("rental_items").update(row).eq("id",id):await db.from("rental_items").insert(row);if(error)throw error;$("rentalItemForm").reset();$("riId").value="";$("riPublished").checked=true;await loadAdminData();toast("Rental item saved.");}catch(err){toast(err.message||"Could not save rental item.");}});
   $("riReset").onclick=()=>{$("rentalItemForm").reset();$("riId").value="";$("riPublished").checked=true;};
+  function renderGalleryAdmin(){
+    const ev=$("gpEvent"),old=ev.value;
+    ev.innerHTML='<option value="">Choose an event</option>'+state.galleryEvents.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.title)+'</option>').join("");
+    if(state.galleryEvents.some(x=>x.id===old))ev.value=old;
+    $("galleryAdminList").innerHTML=state.galleryEvents.map(x=>{
+      const count=state.galleryPhotos.filter(p=>p.event_id===x.id).length;
+      const url=location.origin+location.pathname.replace(/[^/]*$/,"")+"gallery.html?event="+encodeURIComponent(x.id);
+      return '<div class="adminrow"><span><b>'+esc(x.title)+'</b><small>'+count+' photos · LKR '+Number(x.price_per_photo||0).toFixed(2)+' each · '+(x.published?'Published':'Draft')+'</small><small><a href="'+url+'" target="_blank" rel="noopener">Open customer gallery</a></small></span><span><button type="button" class="smallbtn" data-gallery-publish="'+x.id+'">'+(x.published?'Unpublish':'Publish')+'</button></span></div>';
+    }).join("")||'<p class="muted">No gallery events yet.</p>';
+    document.querySelectorAll("[data-gallery-publish]").forEach(b=>b.onclick=async()=>{const x=state.galleryEvents.find(e=>e.id===b.dataset.galleryPublish);if(!x)return;const {error}=await db.from("gallery_events").update({published:!x.published}).eq("id",x.id);if(error){toast(error.message);return;}await loadAdminData();toast("Gallery visibility updated.");});
+  }
+  $("galleryEventForm").addEventListener("submit",async e=>{
+    e.preventDefault();const btn=e.submitter;btn.disabled=true;
+    try{const row={title:$("geTitle").value.trim(),description:$("geDesc").value.trim()||null,event_date:$("geDate").value||null,price_per_photo:Number($("gePrice").value),published:$("gePublished").checked};
+      const {error}=await db.from("gallery_events").insert(row);if(error)throw error;
+      $("galleryEventForm").reset();$("gePrice").value="0";await loadAdminData();toast("Gallery event created.");
+    }catch(err){toast(err.message||"Could not create event.");}finally{btn.disabled=false;}
+  });
+  $("galleryPhotoForm").addEventListener("submit",async e=>{
+    e.preventDefault();const btn=e.submitter,files=[...$("gpFiles").files],eventId=$("gpEvent").value;
+    if(!eventId||!files.length)return toast("Choose an event and at least one photo.");
+    if(files.some(f=>!f.type.startsWith("image/")||f.size>8*1024*1024))return toast("Every photo must be an image under 8 MB.");
+    btn.disabled=true;btn.textContent="Uploading…";
+    try{
+      for(let i=0;i<files.length;i++){
+        const file=files[i],preview=await uploadImage(file);
+        const ext=(file.name.split(".").pop()||"jpg").toLowerCase().replace(/[^a-z0-9]/g,"");
+        const path=eventId+"/"+crypto.randomUUID()+"."+ext;
+        const {error:upErr}=await db.storage.from("gallery-originals").upload(path,file,{upsert:false,contentType:file.type});
+        if(upErr)throw upErr;
+        const {error:rowErr}=await db.from("gallery_photos").insert({event_id:eventId,preview_url:preview,original_path:path,published:true});
+        if(rowErr){await db.storage.from("gallery-originals").remove([path]);throw rowErr;}
+      }
+      $("galleryPhotoForm").reset();await loadAdminData();toast(files.length+" photo(s) uploaded.");
+    }catch(err){toast(err.message||"Photo upload failed. Check gallery-originals bucket and admin storage policies.");}finally{btn.disabled=false;btn.textContent="Upload selected photos";}
+  });
   function showAdminTab(tab){
-    ["portfolio","products","rentals","photography","bookings","orders","social","appearance","settings"].forEach(t=>{ $("admin"+t[0].toUpperCase()+t.slice(1)).classList.toggle("hidden",t!==tab);});
+    ["portfolio","products","rentals","photography","gallery","bookings","orders","social","appearance","settings"].forEach(t=>{ $("admin"+t[0].toUpperCase()+t.slice(1)).classList.toggle("hidden",t!==tab);});
     document.querySelectorAll("[data-admin-tab]").forEach(b=>b.classList.toggle("active",b.dataset.adminTab===tab));
   }
   document.querySelectorAll("[data-admin-tab]").forEach(b=>b.addEventListener("click",()=>showAdminTab(b.dataset.adminTab)));
