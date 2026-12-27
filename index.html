@@ -115,7 +115,7 @@
 <div class="modal" id="adminModal"><div class="dialog"><div class="dialoghead"><div><div class="eyebrow">Private workspace</div><h2>Website Control Centre</h2></div><div style="display:flex;gap:8px;align-items:center"><button class="btn" id="logoutBtn">Log out</button><button class="x" data-close="adminModal" aria-label="Close">×</button></div></div>
   <div class="admin-layout"><aside class="side"><button class="active" data-admin-tab="portfolio">Portfolio manager</button><button data-admin-tab="products">Product manager</button><button data-admin-tab="rentals">Rental items</button><button data-admin-tab="photography">Photography packages</button><button data-admin-tab="gallery">Photo gallery</button><button data-admin-tab="bookings">Rental bookings</button><button data-admin-tab="orders">Customer orders</button><button data-admin-tab="social">Social accounts</button><button data-admin-tab="appearance">Website appearance</button><button data-admin-tab="settings">Business settings</button></aside>
     <div>
-      <section class="adminpanel hidden" id="adminGallery"><h3>Private photo gallery</h3><p class="muted">Create an event, then upload photos. Preview images are public; original files stay in private storage.</p><form id="galleryEventForm"><div class="formgrid"><div class="field"><label>Event title *</label><input id="geTitle" required maxlength="140"></div><div class="field"><label>Event date</label><input id="geDate" type="date"></div><div class="field"><label>Price per photo (LKR) *</label><input id="gePrice" type="number" min="0" step="0.01" value="0" required></div></div><div class="field"><label>Description</label><textarea id="geDesc"></textarea></div><label class="check"><input id="gePublished" type="checkbox"> Publish gallery</label><button class="btn primary">Create event</button></form><hr><h4>Upload photos to an event</h4><form id="galleryPhotoForm"><div class="field"><label>Select event *</label><select id="gpEvent" required><option value="">Choose an event</option></select></div><div class="field"><label>Photo files (multiple) *</label><input id="gpFiles" type="file" accept="image/*" multiple required></div><p class="muted">Each file creates a preview and a private original. Keep files under 8 MB each.</p><button class="btn primary">Upload selected photos</button></form><div class="adminlist" id="galleryAdminList"></div><hr><h4>Customer photo orders</h4><div class="adminlist" id="galleryOrdersAdminList"></div></section>
+      <section class="adminpanel hidden" id="adminGallery"><h3>Private photo gallery</h3><p class="muted">Create an event, then upload photos. Preview images are public; original files stay in private storage.</p><form id="galleryEventForm"><div class="formgrid"><div class="field"><label>Event title *</label><input id="geTitle" required maxlength="140"></div><div class="field"><label>Event date</label><input id="geDate" type="date"></div><div class="field"><label>Price per photo (LKR) *</label><input id="gePrice" type="number" min="0" step="0.01" value="0" required></div></div><div class="field"><label>Event main / cover photo *</label><input id="geCover" type="file" accept="image/*" required></div><div class="field"><label>Description</label><textarea id="geDesc"></textarea></div><label class="check"><input id="gePublished" type="checkbox"> Publish gallery</label><button class="btn primary">Create event</button></form><hr><h4>Upload 2–3 sample photos only</h4><form id="galleryPhotoForm"><div class="field"><label>Select event *</label><select id="gpEvent" required><option value="">Choose an event</option></select></div><div class="field"><label>Sample photos (maximum 3) *</label><input id="gpFiles" type="file" accept="image/*" multiple required></div><p class="muted">Upload only 2–3 preview samples here. Do NOT upload the full event collection. Send the full edited photos through WeTransfer after payment approval. Each sample must be under 8 MB.</p><button class="btn primary">Upload sample photos</button></form><div class="adminlist" id="galleryAdminList"></div><hr><h4>Customer photo orders</h4><div class="adminlist" id="galleryOrdersAdminList"></div></section>
       <section class="adminpanel" id="adminPortfolio"><h3>Portfolio manager</h3><form id="portfolioForm">
         <input type="hidden" id="pfId"><div class="formgrid"><div class="field"><label>Project title *</label><input id="pfTitle" required maxlength="100"></div><div class="field"><label>Category</label><input id="pfCategory" placeholder="Portrait, Automotive, Wedding..."></div></div>
         <div class="field"><label>Description</label><textarea id="pfDesc"></textarea></div><div class="formgrid"><div class="field"><label>Upload image</label><input id="pfFile" type="file" accept="image/*"></div><div class="field"><label>Or paste image URL</label><input id="pfImage" type="url" placeholder="https://..."></div></div>
@@ -320,7 +320,7 @@ Location: ${row.event_location}`;const phone=(state.settings.whatsapp||"").repla
     $("galleryAdminList").innerHTML=state.galleryEvents.map(x=>{
       const eventPhotos=state.galleryPhotos.filter(p=>p.event_id===x.id);
       const count=eventPhotos.length;
-      const thumbnails=eventPhotos.slice(0,8).map(p=>'<img src="'+esc(p.preview_url)+'" alt="Uploaded gallery photo" loading="lazy" style="width:62px;height:62px;object-fit:cover;border-radius:7px;border:1px solid #444">').join("");
+      const thumbnails=eventPhotos.slice(0,3).map(p=>'<img src="'+esc(p.preview_url)+'" alt="Uploaded gallery photo" loading="lazy" style="width:62px;height:62px;object-fit:cover;border-radius:7px;border:1px solid #444">').join("");
       const more=count>8?'<small>+'+(count-8)+' more photos</small>':'';
       const url=location.origin+location.pathname.replace(/[^/]*$/,"")+"gallery.html?event="+encodeURIComponent(x.id);
       return '<div class="adminrow"><span><b>'+esc(x.title)+'</b><small>'+count+' photos · LKR '+Number(x.price_per_photo||0).toFixed(2)+' each · '+(x.published?'Published':'Draft')+'</small><div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">'+thumbnails+'</div>'+more+'<small><a href="'+url+'" target="_blank" rel="noopener">Open customer gallery</a></small></span><span><button type="button" class="smallbtn" data-gallery-publish="'+x.id+'">'+(x.published?'Unpublish':'Publish')+'</button></span></div>';
@@ -332,16 +332,19 @@ Location: ${row.event_location}`;const phone=(state.settings.whatsapp||"").repla
      document.querySelectorAll("[data-gallery-publish]").forEach(b=>b.onclick=async()=>{const x=state.galleryEvents.find(e=>e.id===b.dataset.galleryPublish);if(!x)return;const {error}=await db.from("gallery_events").update({published:!x.published}).eq("id",x.id);if(error){toast(error.message);return;}await loadAdminData();toast("Gallery visibility updated.");});
   }
   $("galleryEventForm").addEventListener("submit",async e=>{
-    e.preventDefault();const btn=e.submitter;btn.disabled=true;
-    try{const row={title:$("geTitle").value.trim(),description:$("geDesc").value.trim()||null,event_date:$("geDate").value||null,price_per_photo:Number($("gePrice").value),published:$("gePublished").checked};
+    e.preventDefault();const btn=e.submitter,cover=$("geCover").files[0];btn.disabled=true;
+    try{if(!cover||!cover.type.startsWith("image/")||cover.size>8*1024*1024)throw new Error("Choose an event cover image under 8 MB.");
+      const coverUrl=await uploadImage(cover);
+      const row={title:$("geTitle").value.trim(),description:$("geDesc").value.trim()||null,event_date:$("geDate").value||null,price_per_photo:Number($("gePrice").value),cover_image_url:coverUrl,published:$("gePublished").checked};
       const {error}=await db.from("gallery_events").insert(row);if(error)throw error;
-      $("galleryEventForm").reset();$("gePrice").value="0";await loadAdminData();toast("Gallery event created.");
+      $("galleryEventForm").reset();$("gePrice").value="0";await loadAdminData();toast("Event created with main cover photo.");
     }catch(err){toast(err.message||"Could not create event.");}finally{btn.disabled=false;}
   });
   $("galleryPhotoForm").addEventListener("submit",async e=>{
     e.preventDefault();const btn=e.submitter,files=[...$("gpFiles").files],eventId=$("gpEvent").value;
-    if(!eventId||!files.length)return toast("Choose an event and at least one photo.");
-    if(files.some(f=>!f.type.startsWith("image/")||f.size>8*1024*1024))return toast("Every photo must be an image under 8 MB.");
+    if(!eventId||!files.length)return toast("Choose an event and 2–3 sample photos.");
+    if(files.length>3)return toast("Only 3 sample photos can be uploaded per event. Do not upload the full collection.");
+    if(files.some(f=>!f.type.startsWith("image/")||f.size>8*1024*1024))return toast("Every sample must be an image under 8 MB.");
     btn.disabled=true;btn.textContent="Uploading…";
     try{
       for(let i=0;i<files.length;i++){
@@ -354,7 +357,7 @@ Location: ${row.event_location}`;const phone=(state.settings.whatsapp||"").repla
         if(rowErr){await db.storage.from("gallery-originals").remove([path]);throw rowErr;}
       }
       $("galleryPhotoForm").reset();await loadAdminData();toast(files.length+" photo(s) uploaded.");
-    }catch(err){toast(err.message||"Photo upload failed. Check gallery-originals bucket and admin storage policies.");}finally{btn.disabled=false;btn.textContent="Upload selected photos";}
+    }catch(err){toast(err.message||"Photo upload failed. Check gallery-originals bucket and admin storage policies.");}finally{btn.disabled=false;btn.textContent="Upload sample photos";}
   });
   function showAdminTab(tab){
     ["portfolio","products","rentals","photography","gallery","bookings","orders","social","appearance","settings"].forEach(t=>{ $("admin"+t[0].toUpperCase()+t.slice(1)).classList.toggle("hidden",t!==tab);});
